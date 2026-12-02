@@ -29,7 +29,7 @@ Lesson plans, diagrams and reference material for the **Wi-Fi on Raspberry Pi 5 
 ## Run the setup report
 
 ```bash
-curl -O https://raw.githubusercontent.com/<you>/<this-repo>/main/scripts/router-report.sh
+curl -O https://raw.githubusercontent.com/Tim-Conroy/pi5-wifi-lessons/main/scripts/router-report.sh   
 bash router-report.sh   # writes ~/router-report.txt
 ```
 
