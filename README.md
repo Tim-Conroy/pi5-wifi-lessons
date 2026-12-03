@@ -7,9 +7,9 @@ Lesson plans, diagrams and reference material for the **Wi-Fi on Raspberry Pi 5 
 | Part | Role |
 | --- | --- |
 | Raspberry Pi 5, Raspberry Pi OS Trixie 64-bit (Debian 13) | Travel router |
-| ALFA AWUS036ACS, `phy1` / `wlan1` (rtw88 8821au) | Upstream client to Starlink (NetworkManager + wpa_supplicant) |
-| Onboard Wi-Fi, `wlan0` (brcmfmac) | Hotspot AP (hostapd, 192.168.50.1) |
-| Pi-hole, nftables, WireGuard | DNS filtering, firewall / NAT, VPN |
+| Onboard Wi-Fi, `phy0` / `wlan0` (brcmfmac) | Upstream client to Starlink (NetworkManager + wpa_supplicant) |
+| ALFA AWUS036ACS, `phy1` / `wlan1` (rtw88 8821au) | Hotspot AP RPI-PROTO-WIFI (hostapd, 192.168.50.1, WPA2/WPA3 transition) |
+| Pi-hole, nftables, WireGuard | DNS + DHCP, firewall / NAT with VPN kill switch, VPN (`wg0`) |
 
 ## Contents
 

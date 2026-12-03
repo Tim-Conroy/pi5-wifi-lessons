@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # router-report.sh - collect the Pi 5 travel-router setup into ~/router-report.txt
-# Read-only. Redacts Wi-Fi passphrases, WireGuard keys/endpoints and wlan1 MAC/IP.
+# Read-only. Redacts Wi-Fi passphrases, WireGuard keys/endpoints and the client MAC/IP.
+# wlan0 = upstream client (wpa_supplicant), wlan1 = hotspot AP (hostapd).
 # Always skim the output before sharing it.
 
 OUT="${1:-$HOME/router-report.txt}"
@@ -17,8 +18,9 @@ echo "=== NETWORKMANAGER ==="; nmcli dev status
 nmcli -f NAME,TYPE,DEVICE,AUTOCONNECT con show
 grep -rh unmanaged /etc/NetworkManager/ 2>/dev/null
 echo "=== WPA_SUPPLICANT ==="; ps -ef | grep -E '[w]pa_supplicant|[h]ostapd'
-sudo wpa_cli -i wlan1 status | grep -vE 'address|ip_address'
+sudo wpa_cli -i wlan0 status | grep -vE 'address|ip_address'
 echo "=== HOSTAPD ==="; systemctl is-active hostapd
+sudo hostapd_cli -i wlan1 status 2>/dev/null | grep -E '^(state|channel|ssid\[0\]|num_sta\[0\])='
 sudo grep -vE '^\s*(#|$)' /etc/hostapd/hostapd.conf \
   | sed -E 's/^(wpa_passphrase|sae_password)=.*/\1=REDACTED/'
 echo "=== PI-HOLE / DNS / DHCP ==="; pihole status 2>/dev/null; pihole -v 2>/dev/null

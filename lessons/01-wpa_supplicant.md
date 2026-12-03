@@ -7,7 +7,7 @@ Raspberry Pi 5 · Raspberry Pi OS Trixie 64-bit · ALFA AWUS036ACS · written 20
 Students leave knowing that wpa_supplicant is the userspace program that proves your Pi belongs on a protected Wi-Fi network, where it sits between the tools they type and the kernel driver, and how to inspect it live on a Pi 5.
 
 - **Series slot:** Wi-Fi on Pi 5 / Trixie. This lesson fits after lesson one (adapters, chips, drivers) and before the WPA3 / SAE lesson, because SAE is negotiated by wpa_supplicant.
-- **Lab:** Raspberry Pi 5, Raspberry Pi OS Trixie 64-bit (Debian 13). The ALFA AWUS036ACS (`phy1` / `wlan1`, in-kernel rtw88 8821au driver) is the upstream client to Starlink, so this is where wpa_supplicant runs, driven by NetworkManager. Onboard `wlan0` (brcmfmac) is the access point, run by hostapd.
+- **Lab:** Raspberry Pi 5, Raspberry Pi OS Trixie 64-bit (Debian 13), kernel 6.18 (rpi-2712). Onboard `wlan0` (brcmfmac) is the upstream client to Starlink (SSID MyMini, 5 GHz), so this is where wpa_supplicant runs, driven by NetworkManager. The ALFA AWUS036ACS (`phy1` / `wlan1`, in-kernel rtw88 8821au driver) is the access point: hostapd runs the RPI-PROTO-WIFI hotspot on it (2.4 GHz channel 6, WPA2/WPA3 transition mode, 192.168.50.1).
 - **One-sentence hook for the video:** "Your driver moves the radio frames. wpa_supplicant decides whether you're allowed to send them."
 - **Running order:** Q1 what it is, Q2 why it matters, Q3 what it does, Q4 who talks to it, then where it lives (Q5), who updates it (Q6), the CLI (Q7), and a live demo.
 
@@ -52,7 +52,7 @@ Extra jobs worth one sentence each in the video: 802.1X/EAP for enterprise and e
 Each side proves it holds the same PMK by signing messages with a MIC; the password never goes over the air. Messages 1 and 3 come from the AP, and messages 2 and 4 come from wpa_supplicant. In `journalctl -fu wpa_supplicant` the end of message 4 shows as "WPA: Key negotiation completed".
 
 ```
- wpa_supplicant (wlan1)                         Access point (Starlink)
+ wpa_supplicant (wlan0)                         Access point (Starlink)
         |   both already hold the PMK (PBKDF2 or SAE)   |
         | <------------- 1: ANonce -------------------- |
   derive PTK                                            |
@@ -71,13 +71,13 @@ wpa_supplicant has three doors: one **up** to managers and tools, one **down** t
 
 | Talks to it | Channel / protocol | Direction | On your Pi 5 |
 | --- | --- | --- | --- |
-| NetworkManager (`nmcli`, `nmtui`, desktop Wi-Fi menu) | D-Bus API `fi.w1.wpa_supplicant1` | Up | Yes. This is how Trixie drives `wlan1`, the ALFA upstream to Starlink |
-| `wpa_cli`, `wpa_gui` | UNIX control socket in `/run/wpa_supplicant/` | Up | Yes, when a ctrl socket is enabled |
-| systemd | `wpa_supplicant.service` (D-Bus activated) or `wpa_supplicant@wlan1.service` | Up | Started on demand by NetworkManager |
+| NetworkManager (`nmcli`, `nmtui`, desktop Wi-Fi menu) | D-Bus API `fi.w1.wpa_supplicant1` | Up | Yes. This is how Trixie drives `wlan0`, the onboard upstream to Starlink (profile `STARLINK`) |
+| `wpa_cli`, `wpa_gui` | UNIX control socket in `/run/wpa_supplicant/` | Up | Yes: the daemon is started with `-O DIR=/run/wpa_supplicant` |
+| systemd | `wpa_supplicant.service` (D-Bus activated) or `wpa_supplicant@wlan0.service` | Up | One instance: `wpa_supplicant -u -s -O DIR=/run/wpa_supplicant GROUP=netdev` (`-u` = D-Bus control for NetworkManager) |
 | dhcpcd, systemd-networkd, ifupdown | Run alongside it; they handle IP after Layer 2 is up | Up | Older Pi OS (Bullseye) used dhcpcd + wpa_supplicant |
 | Linux kernel: cfg80211 / mac80211 | **nl80211** over generic netlink (`libnl`) | Down | Scan, connect, set keys, set mode |
-| Wi-Fi driver | Via cfg80211: `rtw88_8821au` (ALFA, `wlan1`) or `brcmfmac` (onboard, `wlan0`) | Down | Firmware runs below the driver |
-| Access point (or hostapd) | **EAPOL** (802.1X / 802.11i) frames, SAE frames | Out | Starlink router is the AP for `wlan1`; hostapd on `wlan0` is wpa_supplicant's mirror image for your hotspot clients |
+| Wi-Fi driver | Via cfg80211: `brcmfmac` (onboard, `wlan0`) or `rtw88_8821au` (ALFA, `wlan1`) | Down | Firmware runs below the driver |
+| Access point (or hostapd) | **EAPOL** (802.1X / 802.11i) frames, SAE frames | Out | Starlink router is the AP for `wlan0`; hostapd on `wlan1` (the ALFA) is wpa_supplicant's mirror image for your hotspot clients |
 | RADIUS server (enterprise only) | EAP carried inside EAPOL, relayed by the AP | Out | Not in this lab |
 
 Teaching point: `iw` also speaks nl80211 to the same kernel, so `iw` and wpa_supplicant are peers, not parent and child. `iw` can't do WPA2/WPA3 authentication; that is why wpa_supplicant exists. See [iw vs wpa_supplicant](02-iw-vs-wpa_supplicant.md).
@@ -92,7 +92,7 @@ The program is `/usr/sbin/wpa_supplicant`. Trixie uses merged-/usr, so `/sbin/wp
 | CLI tools | `wpa_cli`, `wpa_passphrase` (same package) | `dpkg -L wpasupplicant \| grep bin` |
 | systemd units | `/usr/lib/systemd/system/wpa_supplicant.service`, `wpa_supplicant@.service` | `@` = one instance per interface |
 | D-Bus activation | `/usr/share/dbus-1/system-services/fi.w1.wpa_supplicant1.service` | Lets NetworkManager start it on demand |
-| Classic config | `/etc/wpa_supplicant/wpa_supplicant.conf` (or `wpa_supplicant-wlan1.conf`) | Used only when you run it standalone |
+| Classic config | `/etc/wpa_supplicant/wpa_supplicant.conf` (or `wpa_supplicant-wlan0.conf`) | Used only when you run it standalone |
 | NetworkManager Wi-Fi profiles | `/etc/NetworkManager/system-connections/*.nmconnection` | What Trixie actually uses |
 | Runtime control sockets | `/run/wpa_supplicant/<iface>` | Exists only if a ctrl interface is enabled |
 | Example configs | `/usr/share/doc/wpasupplicant/examples/` | Good on-screen reference |
@@ -121,13 +121,14 @@ Who maintains it: see [reference/who-maintains-wpa_supplicant.md](../reference/w
 
 | Command | What students see |
 | --- | --- |
-| `sudo wpa_cli -i wlan1 status` | SSID, BSSID, frequency, `key_mgmt` (WPA2-PSK / SAE), `wpa_state=COMPLETED`, IP |
-| `sudo wpa_cli -i wlan1 scan` then `scan_results` | Every nearby AP with flags such as `[WPA2-PSK-CCMP]` or `[SAE]` |
-| `sudo wpa_cli -i wlan1 signal_poll` | RSSI, link speed, noise, frequency |
-| `sudo wpa_cli -i wlan1 list_networks` | Networks wpa_supplicant currently knows about (pushed by NetworkManager) |
-| `sudo wpa_cli interface` | Which interfaces it is managing (should be `wlan1` only, not the AP on `wlan0`) |
+| `sudo wpa_cli -i wlan0 status` | SSID, BSSID, frequency, `key_mgmt` (WPA2-PSK / SAE), `wpa_state=COMPLETED`, IP |
+| `sudo wpa_cli -i wlan0 scan` then `scan_results` | Every nearby AP with flags such as `[WPA2-PSK-CCMP]` or `[SAE]` |
+| `sudo wpa_cli -i wlan0 signal_poll` | RSSI, link speed, noise, frequency |
+| `sudo wpa_cli -i wlan0 list_networks` | Networks wpa_supplicant currently knows about (pushed by NetworkManager) |
+| `sudo wpa_cli interface` | Which interfaces it is managing (should be `wlan0` only, not the AP on `wlan1`) |
 | `sudo wpa_cli` (no args) | Interactive mode with live `<3>CTRL-EVENT-...` messages: great on camera |
-| `sudo wpa_cli -i wlan1 log_level debug` | Turns up logging for `journalctl -fu wpa_supplicant` |
+| `sudo wpa_cli -i wlan0 log_level debug` | Turns up logging for `journalctl -fu wpa_supplicant` |
+| `sudo hostapd_cli -i wlan1 status` / `all_sta` | The AP side's twin of `wpa_cli`: hotspot state, and every connected client with its flags |
 
 Two companion tools:
 
@@ -150,19 +151,20 @@ Text version for an on-screen slide or terminal overlay: [diagrams/stack-ascii.t
 
 The demo proves the diagram: one interface is run by wpa_supplicant, the other is not, and the handshake is visible. Run it inside tmux (see [reference/tmux.md](../reference/tmux.md)).
 
-1. **Who's managing what:** `nmcli dev status` shows `wlan1` connected (Starlink) and `wlan0` unmanaged. `iw dev` maps `phy1` to `wlan1`. `ps -ef | grep -E 'wpa_supplicant|hostapd'` shows both daemons.
+1. **Who's managing what:** `nmcli dev status` shows `wlan0` connected (`STARLINK`) and `wlan1` unmanaged. `iw dev` shows `phy0`/`wlan0` as `type managed` and `phy1`/`wlan1` as `type AP`. `ps -ef | grep -E 'wpa_supplicant|hostapd'` shows one wpa_supplicant (D-Bus mode) and hostapd running `/etc/hostapd/hostapd.conf`.
 2. **Version and package:** `wpa_supplicant -v`, `apt policy wpasupplicant`, `dpkg -L wpasupplicant | grep bin`.
-3. **Live state:** `sudo wpa_cli -i wlan1 status`. Point out `key_mgmt` and `wpa_state=COMPLETED`.
-4. **Scan:** `sudo wpa_cli -i wlan1 scan` then `scan_results`. Point at the `[SAE]` flags as the teaser for the WPA3 lesson.
-5. **Watch a reconnect:** in one pane run `journalctl -fu wpa_supplicant`; in another run `nmcli con down <name> && nmcli con up <name>` for the Starlink profile. Narrate SCAN, Trying to associate, WPA: Key negotiation completed, CTRL-EVENT-CONNECTED. Run this from a local console or over the `wlan0` hotspot, not SSH over Starlink.
-6. **See the handshake (optional):** the ALFA is your only monitor-capable radio and it carries your internet, so this step drops Starlink. Put the ALFA in monitor mode on `wlan0`'s hotspot channel, filter Wireshark on `eapol`, then join the hotspot from a phone. Students see the four EAPOL-Key messages between hostapd and the phone. Use only your own network.
+3. **Live state, both sides:** `sudo wpa_cli -i wlan0 status` (point out `key_mgmt` and `wpa_state=COMPLETED`), then `sudo hostapd_cli -i wlan1 all_sta` to show the hotspot clients that hostapd authenticated.
+4. **Scan:** `sudo wpa_cli -i wlan0 scan` then `scan_results`. Point at the `[SAE]` flags as the teaser for the WPA3 lesson.
+5. **Watch a reconnect:** inside tmux, run `journalctl -fu wpa_supplicant` in one pane and `nmcli con down STARLINK && nmcli con up STARLINK` in the other. Narrate SCAN, Trying to associate, WPA: Key negotiation completed, CTRL-EVENT-CONNECTED. SSH in over the RPI-PROTO-WIFI hotspot: it stays up while the Starlink link bounces.
+6. **See the handshake from the AP side (optional):** run `journalctl -fu hostapd` and join the hotspot from a phone; hostapd logs the client's association and the completed pairwise key handshake. A packet capture of the EAPOL frames needs a spare monitor-mode adapter: the ALFA is busy as the AP, and the onboard chip has no monitor mode on the stock driver. Use only your own network.
 
-ALFA AWUS036ACS notes:
+Interface notes:
 
-- **Upstream client (`phy1` / `wlan1`):** NetworkManager manages it and starts wpa_supplicant on it. This is the interface every `wpa_cli` command in this lesson targets.
-- **AP is onboard (`wlan0`):** hostapd, not wpa_supplicant, is the authenticator there. Keep NetworkManager away from it (`nmcli dev set wlan0 managed no`, or an `unmanaged-devices=interface-name:wlan0` line in NetworkManager.conf). Otherwise NetworkManager may start wpa_supplicant on it and fight hostapd.
-- **Monitor mode costs your internet:** first `nmcli dev set wlan1 managed no` so wpa_supplicant lets go, then `sudo ip link set wlan1 down`, `sudo iw dev wlan1 set type monitor`, `sudo ip link set wlan1 up`. To restore, set type `managed` and `nmcli dev set wlan1 managed yes`.
-- **Capabilities come from the driver, not wpa_supplicant:** `iw phy phy1 info` shows the ALFA's supported modes (AP, monitor) and ciphers. If SAE or PMF isn't listed there, no wpa_supplicant setting can add it.
+- **Upstream client (onboard `wlan0`):** NetworkManager manages it (profile `STARLINK`) and starts wpa_supplicant on it. This is the interface every `wpa_cli` command in this lesson targets.
+- **AP on the ALFA (`phy1` / `wlan1`):** hostapd, not wpa_supplicant, is the authenticator there. NetworkManager is kept off it by MAC address (`unmanaged-devices=mac:<ALFA MAC>`), which keeps working even if interface names swap.
+- **Your hotspot is already WPA3-ready:** `wpa_key_mgmt=WPA-PSK SAE` (WPA2/WPA3 transition), `ieee80211w=1` (PMF optional; WPA3 clients use it), `sae_pwe=2` (both SAE password-element methods), `rsn_pairwise=CCMP`, 2.4 GHz channel 6.
+- **Monitor mode on the ALFA takes the hotspot down:** `sudo systemctl stop hostapd`, then `sudo ip link set wlan1 down`, `sudo iw dev wlan1 set type monitor`, `sudo ip link set wlan1 up`. To restore, set type `managed` again and `sudo systemctl start hostapd`.
+- **Capabilities come from the driver, not wpa_supplicant:** `iw phy phy1 info` shows the ALFA's supported modes (AP, monitor) and ciphers; `iw phy phy0 info` shows the onboard chip's. If SAE or PMF isn't supported there, no wpa_supplicant or hostapd setting can add it.
 
 ## Sources
 

@@ -27,12 +27,12 @@
 
 | Command | Shows |
 | --- | --- |
-| `iw dev` | Each `phyX` and its interfaces (`phy1` -> `wlan1`), type, channel, tx power |
+| `iw dev` | Each `phyX` and its interfaces (`phy0` -> `wlan0` managed, `phy1` -> `wlan1` AP), type, channel, tx power |
 | `iw phy phy1 info` | ALFA capabilities: supported modes (AP, monitor), bands, ciphers |
-| `iw dev wlan1 link` | Current connection: SSID, signal, bitrate |
-| `iw dev wlan0 station dump` | Per-peer stats (your hotspot clients on `wlan0`) |
-| `sudo iw dev wlan1 scan` | Raw scan results, including RSN/security details |
+| `iw dev wlan0 link` | Current upstream connection: SSID, signal, bitrate |
+| `iw dev wlan1 station dump` | Per-peer stats (your hotspot clients on `wlan1`) |
+| `sudo iw dev wlan0 scan` | Raw scan results, including RSN/security details |
 | `iw reg get` | Regulatory domain (country code): limits channels and power |
-| `sudo iw dev wlan1 set type monitor` | Switch modes (interface must be down first) |
+| `sudo iw dev wlan1 set type monitor` | Switch modes (interface down first; on the ALFA this stops the hotspot) |
 
-On-camera contrast: run `iw dev wlan1 link` and then `sudo wpa_cli -i wlan1 status` side by side. `iw` shows the radio link; `wpa_cli` adds the security layer (`key_mgmt=SAE`, `wpa_state=COMPLETED`).
+On-camera contrast: run `iw dev wlan0 link` and then `sudo wpa_cli -i wlan0 status` side by side. `iw` shows the radio link; `wpa_cli` adds the security layer (`key_mgmt=SAE`, `wpa_state=COMPLETED`).

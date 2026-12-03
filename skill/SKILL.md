@@ -10,12 +10,12 @@ description: Build YouTube lesson plans and diagrams for Linux / Raspberry Pi ne
 | Item | Setting |
 | --- | --- |
 | Board / OS | Raspberry Pi 5, Raspberry Pi OS Trixie 64-bit (Debian 13) |
-| Upstream (internet) | ALFA AWUS036ACS (AC600), `phy1` / `wlan1`, in-kernel rtw88 8821au driver. Client to Starlink. Managed by NetworkManager, which runs wpa_supplicant on it |
-| Access point | Onboard `wlan0` (brcmfmac), hostapd, hotspot RPI-PROTO-WIFI at 192.168.50.1. Must be unmanaged by NetworkManager |
-| Also running | Pi-hole (DNS), nftables (firewall / NAT), WireGuard (VPN) |
+| Upstream (internet) | Onboard `phy0` / `wlan0` (brcmfmac). Client to Starlink (SSID MyMini, 5 GHz), NetworkManager profile `STARLINK`, which runs wpa_supplicant on it |
+| Access point | ALFA AWUS036ACS (AC600), `phy1` / `wlan1`, in-kernel rtw88 8821au driver. hostapd hotspot RPI-PROTO-WIFI at 192.168.50.1, 2.4 GHz ch 6, WPA2/WPA3 transition (`WPA-PSK SAE`, `ieee80211w=1`, `sae_pwe=2`). NetworkManager excluded by MAC |
+| Also running | Pi-hole (DNS + DHCP), nftables (firewall / NAT, VPN kill switch), WireGuard (`wg0`) |
 | Access from Mac | SSH from macOS Terminal; tmux on the Pi for multiple panes |
 
-Always confirm interface roles before writing commands (`iw dev`, `nmcli dev status`). Never assume `wlan0` is the client.
+Always confirm interface roles before writing commands (`iw dev`, `nmcli dev status`). Never assume which interface is the client: on this build it is `wlan0`, and the ALFA is the AP.
 
 ## Lesson-plan workflow
 
@@ -35,7 +35,7 @@ Produce a lesson doc with these sections, in this order:
 - Check current facts (package versions, OS defaults) before stating them.
 - Short sentences; numbers and paths over adjectives; no filler sections.
 - Use `wpa_cli` to look and `nmcli` to change, so NetworkManager doesn't undo edits.
-- Flag demo steps that drop the Starlink link; run them from a local console or over the hotspot, inside tmux.
+- Flag demo steps that drop the Starlink link or the hotspot; SSH in over the hotspot and run them inside tmux.
 - Only capture traffic on your own network. Never publish passphrases, private keys or endpoints.
 
 ## Reference material

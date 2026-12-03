@@ -4,13 +4,13 @@
          |  D-Bus                   |  /run/wpa_supplicant
          v                          v
   [=============== wpa_supplicant ===============]          Q1-3, Q5  (apt: wpasupplicant)
-                        |  nl80211 (netlink)                 manages wlan1 only
+                        |  nl80211 (netlink)                 manages wlan0 only
                         v
   [     Linux kernel: cfg80211 + mac80211        ]          Q4  (apt: Pi 5 kernel)
          |                          |
-  [ brcmfmac -> wlan0 ]      [ rtw88_8821au -> phy1/wlan1 ]     (apt: Pi 5 kernel)
-    onboard, AP (hostapd)      ALFA, upstream client
+  [ brcmfmac -> phy0/wlan0 ]  [ rtw88_8821au -> phy1/wlan1 ]    (apt: Pi 5 kernel)
+    onboard, upstream client    ALFA, AP (hostapd)
          |                          |
   [        chip firmware in /lib/firmware         ]              (apt: firmware pkgs)
-         |                          |  EAPOL / SAE
-  [ hotspot clients ]        [ Starlink router (upstream AP) ]  Q2
+         |  EAPOL / SAE             |
+  [ Starlink router (AP) ]   [ hotspot clients ]                 Q2
